@@ -20,6 +20,7 @@ const CHECK_ONLY = process.argv.includes('--check');
 
 // 进 dist/ 的文件。README 里的配图在仓库里能看，zip 里不带 docs/（7 MB 图）。
 const FILES = [
+  'package.json',
   'index.js',
   'client.js',
   'cordis.patch.yml',
