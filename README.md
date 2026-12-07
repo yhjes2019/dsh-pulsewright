@@ -7,11 +7,19 @@
 - 增量扫描：按 `mtime + size` 缓存，470 余篇冷扫约 250 ms，二次约 16 ms
 - 有上限：单次最多 5000 篇、单篇超过 1.5 MB 只记元数据、目录深度 ≤ 8、强制重扫最小间隔 3 秒
 
-![面板](docs/panel.png)
+![今天页](docs/screenshots/today.png)
 
-| 洞察 | 概览 |
+> **今天**：今天写了几词、新建几篇、改了几篇、脉搏分多少、在桌前坐了多久。
+
+## 其余九页
+
+| | |
 |---|---|
-| ![洞察](docs/panel-insight.png) | ![概览](docs/panel-board.png) |
+| ![概览](docs/screenshots/board.png) **概览** — 区间走势 · 热力图 · 星期分布 · 目录分布 · 最厚的笔记 | ![洞察](docs/screenshots/insight.png) **洞察** — 健康度四因子，A/B/C/D 分布，最该补的 12 篇 |
+| ![知识地层](docs/screenshots/strata.png) **知识地层** — 按目录堆叠的时间切片 | ![月相日历](docs/screenshots/moon.png) **月相日历** — 一个月的写作节奏 |
+| ![知识复盘](docs/screenshots/review.png) **知识复盘** — 本周 vs 上周 · 时间回声 · 写作节律 · 周报 | ![笔记地图](docs/screenshots/map.png) **笔记地图** — 标签云 · 断链 · 孤儿 · 目录分布 |
+| ![惦记](docs/screenshots/lanes.png) **惦记** — 你自己说要在意的那几条线 | ![年度画像](docs/screenshots/year.png) **年度画像** — 这一年写了多少 |
+| ![数据](docs/screenshots/data.png) **数据** — 时段网格 · 标签共现 · 评分公式 |  |
 
 > 同一个库，另一个宿主：Obsidian 版在 [yhjes2019/pulsewright](https://github.com/yhjes2019/pulsewright)（`dist/pulsewright-2.0.0.xpi` + Zotero 六问）。这里是 **DeepSeek Harness 插件**版，读同一套 Markdown，界面用 Harness 自己的面板与主题变量重画。
 
