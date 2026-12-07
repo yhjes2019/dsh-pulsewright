@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Pulsewright">
+  <defs>
+    <linearGradient id="pw-g" x1="80" y1="120" x2="432" y2="400" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#17695c"/>
+      <stop offset="1" stop-color="#4ecdc4"/>
+    </linearGradient>
+  </defs>
+  <g fill="none" stroke="url(#pw-g)" stroke-width="34" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M395 148 A176 176 0 1 0 320 421" opacity="0.42"/>
+    <path d="M96 256 L176 256 L205 212 L238 320 L272 166 L301 256 L416 256"/>
+  </g>
+</svg>
