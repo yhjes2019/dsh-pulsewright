@@ -4,6 +4,14 @@
   "private": true,
   "type": "module",
   "description": "知识脉冲面板：读取本地 Obsidian 库，按天统计写作量、链接、连续天数与知识地层，全本地计算，不改动任何笔记。",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yhjes2019/dsh-pulsewright.git"
+  },
+  "homepage": "https://github.com/yhjes2019/dsh-pulsewright#readme",
+  "bugs": {
+    "url": "https://github.com/yhjes2019/dsh-pulsewright/issues"
+  },
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
