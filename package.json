@@ -39,7 +39,9 @@
     "node": "^22.19.0 || >=24.0.0"
   },
   "scripts": {
-    "test": "node tests/core.test.mjs && node tests/render.test.mjs",
+    "build": "node scripts/build.mjs",
+    "check": "node scripts/build.mjs --check && node --check index.js && node --check client.js",
+    "test": "node tests/core.test.mjs && node tests/render.test.mjs && node tests/routes.test.mjs && node tests/tools.test.mjs",
     "snapshot": "node tests/snapshot.mjs"
   },
   "dsh": {
