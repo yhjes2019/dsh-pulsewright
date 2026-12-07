@@ -9,6 +9,12 @@
 
 ![面板](docs/panel.png)
 
+| 洞察 | 概览 |
+|---|---|
+| ![洞察](docs/panel-insight.png) | ![概览](docs/panel-board.png) |
+
+> 同一个库，另一个宿主：Obsidian 版在 [yhjes2019/pulsewright](https://github.com/yhjes2019/pulsewright)（`dist/pulsewright-2.0.0.xpi` + Zotero 六问）。这里是 **DeepSeek Harness 插件**版，读同一套 Markdown，界面用 Harness 自己的面板与主题变量重画。
+
 ## 安装
 
 ### 方式一：本机链接（开发态）
