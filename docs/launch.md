@@ -1,0 +1,109 @@
+# 发布文案
+
+## 一句话
+
+> 你的 Obsidian 库写了多少、什么时候写、哪些笔记在漏——一个只读面板全说完。
+
+## 主推文（即刻 / V2EX / 少数派）
+
+写了两年 Obsidian，最想知道的三件事一直没有答案：
+
+今天到底写了多少？这周比上周是多还是少？哪些笔记写了就再没人碰过？
+
+所以我做了 **Pulsewright**——一个只读的写作脉搏面板。给 DeepSeek Harness 用，读的还是你那个 Obsidian 库。
+
+**它做什么**
+
+11 个页签，从「今天」到「这一年」：
+
+- **今天**：多少词、新建几篇、改了几篇、专注了多久。跟昨天比、跟近七天日均比，涨还是跌一眼看得出。
+- **概览**：本周 vs 上周、近半年热力图、区间走势、星期分布、目录规模、最厚的那篇。
+- **知识地层**：按月堆叠的面积图，看得见哪几个月在长、哪几个月是空的。
+- **月相日历**：一天一个圆，写得多的月圆，空白的月缺。
+- **年度画像**：这一年写了多少、最活跃的月份和星期、整库档案。
+- **知识复盘**：今日回顾、时间回声（一年前的今天你在写什么）、写作节律、周报 Markdown。
+- **笔记地图**：目录分布、孤儿笔记（没有任何入链）、断链、久未更新。
+- **洞察**：健康度体检——词数 40 / 出链 20 / 入链 20 / 新鲜度 20，四因子打分，A/B/C/D 分布，最该补的 12 篇直接列出来。
+
+**它不做什么**
+
+- 不改你一个字。全部只读，除非你自己点「写入库」。
+- 不联网。零第三方依赖，只用 `node:fs`。
+- 不建索引文件、不塞 `.obsidian`、不碰你的目录结构。
+
+**为什么值得装**
+
+同类插件（Molio 453★、dsh-obsidian 62★、dsh-knowledge 31★、memory-eternal 244★）都在做「读写笔记 / 记忆沉淀 / 知识库问答」。**没有一条在做写作统计与可视化**。Pulsewright 只干这一件事。
+
+**装**
+
+```bash
+cd ~/.dsh/profiles/desktop
+npm i "github:yhjes2019/dsh-pulsewright"
+```
+
+然后在 Harness 里启用 `@local/pulsewright`，面板出现在侧栏。第一次打开会让你选库路径——选到含 `.obsidian` 的那个目录就行。
+
+没装 Harness？[Obsidian 版在这里](https://github.com/yhjes2019/pulsewright)，同一套逻辑，同一份数据。
+
+仓库：https://github.com/yhjes2019/dsh-pulsewright
+
+---
+
+## 短版（小红书 / 微博，300 字内）
+
+写了两年 Obsidian，一直想知道：今天写了多少？这周比上周多还是少？哪些笔记写完就死了？
+
+做了个面板，11 个页签全说完 👇
+
+📊 今天：词数 / 新建 / 修改 / 专注时长，跟昨天和近七天日均比
+🔥 概览：本周 vs 上周、半年热力图、星期分布
+🌒 月相日历：写得多的月圆，空白的月缺
+🧭 笔记地图：孤儿笔记、断链、久未更新
+🩺 洞察：四因子健康度打分，最该补的 12 篇直接点名
+
+**只读。** 不改你一个字，不联网，零依赖。
+同类插件全在做「读写笔记 / 知识库问答」，**没有一条做写作统计**。
+
+DeepSeek Harness 插件版 → github.com/yhjes2019/dsh-pulsewright
+Obsidian 版 → github.com/yhjes2019/pulsewright
+
+#Obsidian #写作 #知识管理 #DeepSeek
+
+---
+
+## 技术版（GitHub Release / HN）
+
+**Pulsewright 2.0.0 — a read-only writing-pulse panel for DeepSeek Harness**
+
+Reads an Obsidian vault, renders 11 tabs of writing statistics. Host side is `node:fs` + `ctx.webServer` + `ctx.tools` only — zero third-party dependencies.
+
+Highlights:
+
+- **Incremental scan** with mtime + size cache, ~250 ms cold on 470 notes, 0 ms warm.
+- **Session tracking** via `fs.watch` (recursive, non-persistent), 5-minute merge window, measured vs estimated time labelled separately.
+- **Health score** from four factors: words (40) / out-links (20) / in-links (20) / freshness (20), A/B/C/D grading.
+- **Link parsing** that ignores wikilinks inside inline code and refuses to span newlines — a stray `[[` no longer swallows the next 40 lines.
+- **Live refresh**: `/api/stamp` returns a ~50-byte version stamp, the panel polls every 20 s and soft-reloads only when the vault actually changed.
+- **Sidebar footer badge** showing today's pulse score, click to jump to the panel.
+- **5 agent tools** (`writing_pulse`, `_day`, `_search`, `_health`, `_map`) and **6 slash commands**.
+
+Tests: 197 core + 52 render + 135 routes + 39 tools, all green. No build step, no bundler.
+
+```
+git clone https://github.com/yhjes2019/dsh-pulsewright
+```
+
+MIT © 2026 Luo
+
+---
+
+## 配图说明
+
+| 文件 | 尺寸 | 用途 |
+|---|---|---|
+| `docs/panel.png` | 2080×2800 | 首图，今天页全景（暗色 2x） |
+| `docs/panel-insight.png` | 2080×3000 | 健康度洞察页，展示 A/B/C/D 与「最该补的 12 篇」 |
+| `docs/panel-board.png` | 2080×3000 | 概览页，展示热力图 + 走势 + 星期分布 |
+
+三张都是 `--blink-settings=preferredColorScheme=0 --force-device-scale-factor=2` 出的暗色 2x，直接可发。
