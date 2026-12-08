@@ -1,6 +1,6 @@
 {
   "name": "@local/pulsewright",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": true,
   "type": "module",
   "description": "知识脉冲面板：读取本地 Obsidian 库，按天统计写作量、链接、连续天数与知识地层，全本地计算，不改动任何笔记。",

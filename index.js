@@ -2974,15 +2974,48 @@ function isLoopback(addr) {
   return addr === '127.0.0.1' || addr === '::1' || addr.startsWith('::ffff:127.');
 }
 
+/**
+ * 本地路由的自检。
+ *
+ * 早先这里第一行就把 loopback 放行了，但**浏览器里任意网页发起的请求，源地址同样是
+ * 127.0.0.1**——所以那道 Origin 比对根本没机会跑到，等于没校验。现在收口成：
+ *   - 显式跨站（Sec-Fetch-Site: cross-site）一律拒；
+ *   - 只要带了 Origin，就必须与 Host 同源；
+ *   - 只有「本机直连且不带 Origin」（curl、本机脚本、宿主自己）才走快通道。
+ * 宿主侧还有 connection.requestRejection 兜一层，见 apply()。
+ */
 function isTrustedRequest(req) {
   try {
-    if (isLoopback(req.socket && req.socket.remoteAddress)) return true;
-    const origin = req.headers.origin;
     const host = req.headers.host;
-    return Boolean(origin && host && new URL(origin).host === host);
+    const origin = req.headers.origin;
+    const site = req.headers['sec-fetch-site'];
+    if (site === 'cross-site') return false;
+    if (origin) {
+      if (!host) return false;
+      return new URL(origin).host === host;
+    }
+    return isLoopback(req.socket && req.socket.remoteAddress);
   } catch (err) {
     return false;
   }
+}
+
+/**
+ * 宿主准入探针。apply() 里挂上 connection 后，这里会拿到 requestRejection，
+ * 让「已登录浏览器之外的一切」在进入路由前就被判 401/403。
+ */
+let hostRejection = null;
+
+function rejectUntrusted(req, res) {
+  let code;
+  if (hostRejection) {
+    code = hostRejection(req);
+  }
+  if (code === undefined && !isTrustedRequest(req)) code = 403;
+  if (code === undefined) return false;
+  res.statusCode = code;
+  res.end();
+  return true;
 }
 
 const WRITE_DIR = 'Pulsewright';
@@ -3055,10 +3088,7 @@ function readBody(req) {
 }
 
 async function handleRequest(req, res) {
-  if (!isTrustedRequest(req)) {
-    sendJson(res, 403, { error: 'untrusted origin' });
-    return;
-  }
+  if (rejectUntrusted(req, res)) return;
   let url;
   try {
     url = new URL(req.url, 'http://localhost');
@@ -4023,6 +4053,8 @@ export {
   removeMemo,
   SCENES,
   settingsKey,
+  isTrustedRequest,
+  rejectUntrusted,
   demoBundle,
   demoPayload,
   createNote,
@@ -4032,6 +4064,29 @@ export {
 
 export function apply(ctx) {
   ctx.effect(() => ctx.webServer.register({ kind: 'prefix', path: ROUTE_PREFIX, handler: handleRequest }), 'pulsewright: http route');
+  // 宿主准入：有 connection 就接上，没有就退回自检（老宿主仍可用，只是少一层）
+  if (typeof ctx.inject === 'function') {
+    ctx.inject(['connection'], (connCtx) => {
+      const conn = connCtx.connection;
+      if (!conn || typeof conn.requestRejection !== 'function') return;
+      hostRejection = (req) => {
+        try {
+          return conn.requestRejection(req);
+        } catch (err) {
+          return 403;
+        }
+      };
+    });
+  } else if (ctx.connection && typeof ctx.connection.requestRejection === 'function') {
+    const conn = ctx.connection;
+    hostRejection = (req) => {
+      try {
+        return conn.requestRejection(req);
+      } catch (err) {
+        return 403;
+      }
+    };
+  }
   // 专注时长只有文件系统这一层能同时看到 DSH 和 Obsidian 的保存，所以单独挂一个监听
   ctx.effect(() => startFocusWatch(), 'pulsewright: focus watch');
   ctx.effect(() => ctx.tools.register(createPulseTool()), 'pulsewright: pulse tool');
