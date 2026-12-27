@@ -69,6 +69,7 @@ ok('注册了 writing_pulse_day', names.indexOf('writing_pulse_day') >= 0, names
 ok('注册了 writing_pulse_search', names.indexOf('writing_pulse_search') >= 0, names);
 ok('注册了 writing_pulse_health', names.indexOf('writing_pulse_health') >= 0, names);
 ok('注册了 writing_pulse_map', names.indexOf('writing_pulse_map') >= 0, names);
+ok('注册了 writing_pulse_think', names.indexOf('writing_pulse_think') >= 0, names);
 
 // ---- 三个工具的工厂函数都能直接构造
 for (const fn of ['createSearchTool', 'createHealthTool', 'createMapTool']) {

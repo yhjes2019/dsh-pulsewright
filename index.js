@@ -1759,6 +1759,419 @@ async function scanVault(vaultPath, force, hard) {
   return result;
 }
 
+// ---------------------------------------------------------------- think (3.0.0)
+// 三份不联网、不用 key 也能给出的「下一步」清单：
+// 悬而未决（正文里带问号 / TODO 的行）、断头笔记（写了个头就没再动）、主题流向（标签的升与降）。
+
+const OPEN_LOOP_RE = /(TODO|FIXME|待查|待补|待定|待确认|待验证|待办|待想|待研究|待读|回头再|以后再|还没想|没想清|没想好|存疑|不确定)/i;
+const QUESTION_END_RE = /[?？]\s*$/;
+
+function openQuestions(notes, nowMs, opts) {
+  const o = opts || {};
+  const limit = Math.max(1, Math.min(80, Math.round(Number(o.limit) || 24)));
+  const now = Number(nowMs) || Date.now();
+  const out = [];
+  for (const note of notes || []) {
+    const body = note && typeof note.body === 'string' ? note.body : '';
+    if (!body) continue;
+    const lines = body.split(/\r?\n/);
+    for (let i = 0; i < lines.length; i += 1) {
+      let line = lines[i].trim();
+      if (!line) continue;
+      if (/^```/.test(line) || /^\|/.test(line) || /^#{1,6}\s/.test(line)) continue;
+      line = line.replace(/^[-*+]\s+/, '').replace(/^\[[ xX]\]\s+/, '').replace(/^>\s*/, '').trim();
+      if (line.length < 6 || line.length > 160) continue;
+      const isQ = QUESTION_END_RE.test(line);
+      const isTodo = OPEN_LOOP_RE.test(line);
+      if (!isQ && !isTodo) continue;
+      const at = note.mtimeMs || note.createdMs || now;
+      out.push({
+        title: note.title || '',
+        path: note.path || '',
+        text: line.slice(0, 140),
+        kind: isQ ? 'question' : 'todo',
+        daysAgo: Math.max(0, Math.floor((now - at) / 86400000)),
+      });
+      if (out.length >= 600) break;
+    }
+    if (out.length >= 600) break;
+  }
+  out.sort((a, b) => b.daysAgo - a.daysAgo || a.text.localeCompare(b.text));
+  return out.slice(0, limit);
+}
+
+function draftNotes(notes, nowMs, opts) {
+  const o = opts || {};
+  const limit = Math.max(1, Math.min(40, Math.round(Number(o.limit) || 8)));
+  const maxWords = Math.max(20, Math.round(Number(o.maxWords) || 120));
+  const ageGate = Number.isFinite(Number(o.minAgeDays)) ? Number(o.minAgeDays) : 2;
+  const now = Number(nowMs) || Date.now();
+  const out = [];
+  for (const note of notes || []) {
+    if (!note || !(note.words > 0) || note.words > maxWords) continue;
+    const at = note.mtimeMs || note.createdMs || now;
+    const daysAgo = Math.max(0, Math.floor((now - at) / 86400000));
+    if (daysAgo < ageGate) continue;
+    out.push({ title: note.title || '', path: note.path || '', folder: note.folder || '', words: note.words, daysAgo });
+  }
+  out.sort((a, b) => b.daysAgo - a.daysAgo || a.words - b.words);
+  return out.slice(0, limit);
+}
+
+function tagMomentum(notes, nowMs, opts) {
+  const o = opts || {};
+  const win = Math.max(7, Math.min(120, Math.round(Number(o.windowDays) || 30)));
+  const limit = Math.max(1, Math.min(20, Math.round(Number(o.limit) || 6)));
+  const now = Number(nowMs) || Date.now();
+  const cutNow = now - win * 86400000;
+  const cutBefore = now - 2 * win * 86400000;
+  const cur = new Map();
+  const prev = new Map();
+  for (const note of notes || []) {
+    if (!note) continue;
+    const at = note.mtimeMs || note.createdMs || 0;
+    const bucket = at >= cutNow ? cur : at >= cutBefore ? prev : null;
+    if (!bucket) continue;
+    const seen = new Set();
+    for (const raw of note.tags || []) {
+      const tg = normTag(raw);
+      if (!tg || seen.has(tg)) continue;
+      seen.add(tg);
+      bucket.set(tg, (bucket.get(tg) || 0) + 1);
+    }
+  }
+  const all = new Set([...cur.keys(), ...prev.keys()]);
+  const rows = [];
+  for (const tg of all) {
+    const a = cur.get(tg) || 0;
+    const b = prev.get(tg) || 0;
+    if (a + b < 2) continue;
+    rows.push({ tag: tg, now: a, before: b, delta: a - b });
+  }
+  rows.sort((x, y) => y.delta - x.delta || y.now - x.now || x.tag.localeCompare(y.tag));
+  return {
+    windowDays: win,
+    rising: rows.filter((r) => r.delta > 0).slice(0, limit),
+    falling: rows.filter((r) => r.delta < 0).sort((x, y) => x.delta - y.delta || y.before - x.before).slice(0, limit),
+  };
+}
+
+function thinkView(notes, nowMs) {
+  return {
+    open: openQuestions(notes, nowMs, { limit: 24 }),
+    drafts: draftNotes(notes, nowMs, { limit: 12 }),
+    momentum: tagMomentum(notes, nowMs, { windowDays: 30, limit: 6 }),
+  };
+}
+
+// ---------------------------------------------------------------- AI (3.0.0)
+// 自带 key，OpenAI 兼容的 /chat/completions。key 只落在本机 config.json 的 ai 段：
+// 不进 panel payload、不进导出、不进工具输出。没点按钮，一条请求都不会发出去。
+
+const AI_PRESETS = [
+  { id: 'deepseek', name: 'DeepSeek', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat' },
+  { id: 'openai', name: 'OpenAI', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini' },
+  { id: 'ollama', name: 'Ollama 本机', baseUrl: 'http://127.0.0.1:11434/v1', model: 'qwen2.5:7b' },
+  { id: 'custom', name: '自定义（OpenAI 兼容）', baseUrl: '', model: '' },
+];
+
+function aiRawConfig() {
+  const c = readConfig();
+  const a = c && typeof c.ai === 'object' && c.ai ? c.ai : {};
+  return {
+    baseUrl: String(a.baseUrl || '').trim().slice(0, 300),
+    model: String(a.model || '').trim().slice(0, 120),
+    apiKey: String(a.apiKey || '').trim().slice(0, 400),
+  };
+}
+
+function aiPublicConfig() {
+  const a = aiRawConfig();
+  return {
+    baseUrl: a.baseUrl,
+    model: a.model,
+    hasKey: Boolean(a.apiKey),
+    keyTail: a.apiKey ? a.apiKey.slice(-4) : '',
+    ready: Boolean(a.baseUrl && a.model && (a.apiKey || /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])/i.test(a.baseUrl))),
+    presets: AI_PRESETS,
+  };
+}
+
+function aiSaveConfig(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {};
+  const prev = aiRawConfig();
+  const next = {
+    baseUrl: r.baseUrl === undefined ? prev.baseUrl : String(r.baseUrl || '').trim().slice(0, 300),
+    model: r.model === undefined ? prev.model : String(r.model || '').trim().slice(0, 120),
+    apiKey: r.clearKey === true ? '' : (r.apiKey ? String(r.apiKey).trim().slice(0, 400) : prev.apiKey),
+  };
+  writeConfig({ ai: next });
+  return aiPublicConfig();
+}
+
+const AI_DEFAULT_TIMEOUT = 60000;
+
+async function aiChat(messages, opts) {
+  const o = opts || {};
+  const a = aiRawConfig();
+  if (!a.baseUrl || !a.model) {
+    const e = new Error('还没有配置 AI 接口（需要 base URL 和模型名）。');
+    e.code = 'ai-not-configured';
+    throw e;
+  }
+  if (typeof fetch !== 'function') {
+    const e = new Error('当前运行时没有 fetch。');
+    e.code = 'ai-no-fetch';
+    throw e;
+  }
+  const url = a.baseUrl.replace(/\/+$/, '') + '/chat/completions';
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => { try { ctrl.abort(); } catch (err) { /* ignore */ } }, Math.max(5000, Math.round(Number(o.timeoutMs) || AI_DEFAULT_TIMEOUT)));
+  try {
+    const headers = { 'content-type': 'application/json' };
+    if (a.apiKey) headers.authorization = 'Bearer ' + a.apiKey;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers,
+      signal: ctrl.signal,
+      body: JSON.stringify({
+        model: a.model,
+        messages,
+        temperature: o.temperature === undefined ? 0.6 : o.temperature,
+        max_tokens: Math.max(64, Math.round(Number(o.maxTokens) || 900)),
+        stream: false,
+      }),
+    });
+    const text = await res.text();
+    let data = null;
+    try { data = JSON.parse(text); } catch (err) { data = null; }
+    if (!res.ok) {
+      const msg = (data && data.error && (data.error.message || data.error)) || ('HTTP ' + res.status);
+      const e = new Error(String(msg).slice(0, 300));
+      e.code = 'ai-http-' + res.status;
+      throw e;
+    }
+    const choice = data && data.choices && data.choices[0];
+    const out = (choice && choice.message && choice.message.content) || (choice && choice.text) || '';
+    if (!String(out).trim()) {
+      const e = new Error('模型返回了空内容。');
+      e.code = 'ai-empty';
+      throw e;
+    }
+    return { text: String(out).trim(), model: (data && data.model) || a.model, usage: (data && data.usage) || null };
+  } catch (err) {
+    if (err && err.name === 'AbortError') {
+      const e = new Error('请求超时。');
+      e.code = 'ai-timeout';
+      throw e;
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** 把某个区间的统计压成一段纯文本（只含数字、标签、标题和带问号的句子），交给用户自己的模型。 */
+function buildAiContext(notes, daily, nowMs, opts) {
+  const o = opts || {};
+  const period = o.period === 'month' ? 30 : 7;
+  const withTitles = o.withTitles !== false;
+  const now = Number(nowMs) || Date.now();
+
+  function slice(endMs) {
+    let words = 0;
+    let added = 0;
+    let links = 0;
+    let active = 0;
+    let best = 0;
+    let bestKey = '';
+    for (let i = period - 1; i >= 0; i -= 1) {
+      const k = dayKeyOf(endMs - i * 86400000);
+      const d = daily && daily[k];
+      if (!d) continue;
+      words += d.words || 0;
+      added += d.notes || 0;
+      links += d.links || 0;
+      const sc = scoreOf(d);
+      if (sc > 0) active += 1;
+      if (sc > best) { best = sc; bestKey = k; }
+    }
+    return { words, added, links, active, best, bestKey };
+  }
+
+  const cur = slice(now);
+  const prev = slice(now - period * 86400000);
+  const delta = prev.words ? Math.round(((cur.words - prev.words) / prev.words) * 100) : null;
+  const st = streaks(daily || {}, now);
+  const endKey = dayKeyOf(now);
+  const startKey = dayKeyOf(now - (period - 1) * 86400000);
+  const lines = [];
+  lines.push('今天是 ' + endKey + '。窗口：近 ' + period + ' 天（' + startKey + ' ~ ' + endKey + '）。');
+  lines.push('');
+  lines.push('## 数字');
+  lines.push('- 写下的词：' + cur.words + '；上一个 ' + period + ' 天 ' + prev.words + '，变化 ' + (delta === null ? '—' : (delta > 0 ? '+' : '') + delta + '%'));
+  lines.push('- 新笔记 ' + cur.added + ' 篇 · 新链接 ' + cur.links + ' 条 · 活跃 ' + cur.active + '/' + period + ' 天');
+  if (cur.bestKey) lines.push('- 最高的一天：' + cur.bestKey + '（' + cur.best + ' 分）');
+  lines.push('- 连续写作 ' + st.current + ' 天；最长 ' + st.best + ' 天');
+  const days = [];
+  for (let i = period - 1; i >= 0; i -= 1) {
+    const k = dayKeyOf(now - i * 86400000);
+    const d = daily && daily[k];
+    days.push(k.slice(5) + ' ' + (d ? d.words : 0));
+  }
+  lines.push('- 每天词数：' + days.join(' | '));
+
+  const hours = new Array(24).fill(0);
+  for (const n of notes || []) {
+    if (!n || !(n.words > 0)) continue;
+    hours[new Date(n.mtimeMs || n.createdMs || 0).getHours()] += n.words;
+  }
+  let peak = 0;
+  for (let i = 1; i < 24; i += 1) if (hours[i] > hours[peak]) peak = i;
+  lines.push('');
+  lines.push('## 时段');
+  lines.push('最常在 ' + peak + ' 点前后写（按词数）。');
+
+  const tags = tagTop(notes || [], 8);
+  if (tags.length) {
+    lines.push('');
+    lines.push('## 主题');
+    lines.push('常写标签：' + tags.map((x) => x.tag + ' ×' + x.count).join('、'));
+    const mom = tagMomentum(notes || [], now, { windowDays: period, limit: 5 });
+    if (mom.rising.length) lines.push('升温：' + mom.rising.map((r) => r.tag + '（' + r.before + '→' + r.now + '）').join('、'));
+    if (mom.falling.length) lines.push('降温：' + mom.falling.map((r) => r.tag + '（' + r.before + '→' + r.now + '）').join('、'));
+  }
+
+  if (withTitles) {
+    const recent = (notes || []).slice().sort((a, b) => (b.mtimeMs || 0) - (a.mtimeMs || 0)).slice(0, 12);
+    if (recent.length) {
+      lines.push('');
+      lines.push('## 最近动过的笔记');
+      for (const n of recent) lines.push('- ' + n.title + '（' + (n.words || 0) + ' 词，' + (n.folder || '根') + '）');
+    }
+    const open = openQuestions(notes || [], now, { limit: 5 });
+    if (open.length) {
+      lines.push('');
+      lines.push('## 悬而未决（以前写下的问句或 TODO，还没答）');
+      for (const q of open) lines.push('- 「' + q.text + '」——' + q.title + '，挂了 ' + q.daysAgo + ' 天');
+    }
+    const drafts = draftNotes(notes || [], now, { limit: 5 });
+    if (drafts.length) {
+      lines.push('');
+      lines.push('## 断头笔记（写了个头就没再动）');
+      for (const d of drafts) lines.push('- ' + d.title + '（' + d.words + ' 词，' + d.daysAgo + ' 天没动）');
+    }
+  }
+  return lines.join('\n');
+}
+
+function aiReviewSystem(tone) {
+  const toneLine = {
+    plain: '平实、坦率，像一个认真但不端着的朋友。',
+    coach: '像一个带你的教练：直接、具体，可以点名批评，但不刻薄。',
+    sharp: '更冷、更短，句子要短；只下判断，不铺垫。',
+  }[tone] || '平实、坦率。';
+  return [
+    '你是 Pulsewright 的写作复盘助手。用户把自己本地 Obsidian 库的统计数据发给你，你只依据这些数据说话。',
+    '',
+    '规则：',
+    '1. 只用数据里出现的事实和数字说话，不编造；数据没有的，不提。',
+    '2. 不灌鸡汤，不写「继续加油」「你已经很棒了」这类空话。',
+    '3. 用第二人称「你」，中文，输出 Markdown，全文 180~320 字。',
+    '4. 只用下面三个二级标题，按顺序：',
+    '## 这段时间你做了什么',
+    '## 一个值得说的模式',
+    '## 下一步就做一件事',
+    '5. 「下一步」只给一件具体、今天就能做完、可验证的事，不要列三件。',
+    '6. 如果数据很少、几乎没有记录，就直说，不要硬凑。',
+    '',
+    '语气：' + toneLine,
+  ].join('\n');
+}
+
+function aiQuestionsSystem() {
+  return [
+    '你是 Pulsewright 里帮用户决定「下一篇写什么」的助手。根据用户库里的统计、标题、悬而未决的问句和断头笔记，给出 3 个可以马上动笔的具体问题。',
+    '要求：',
+    '- 每个问题 ≤ 40 个汉字，是一个真正的问题（能回答的句子），不是任务（不要「写一篇…」）。',
+    '- 优先接着用户已经写过的东西往下问，不要凭空开新题。',
+    '- 只输出一个 JSON 数组：["问题1","问题2","问题3"]，不要其他文字，不要代码块。',
+  ].join('\n');
+}
+
+function parseAiQuestions(text) {
+  const raw = String(text || '').trim();
+  const tryJson = (s) => {
+    try {
+      const v = JSON.parse(s);
+      if (Array.isArray(v)) return v.map((x) => String(x || '').trim()).filter((x) => x.length >= 4 && x.length <= 120).slice(0, 3);
+    } catch (err) { /* ignore */ }
+    return null;
+  };
+  let arr = tryJson(raw);
+  if (arr) return arr;
+  const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(raw);
+  if (fenced) { arr = tryJson(fenced[1].trim()); if (arr) return arr; }
+  const bracket = /\[[\s\S]*\]/.exec(raw);
+  if (bracket) { arr = tryJson(bracket[0]); if (arr) return arr; }
+  const lines = raw
+    .split(/\r?\n/)
+    .map((l) => l.replace(/^\s*(?:[-*•]|\d+[.、)])\s*/, '').replace(/^["「【]|["」】]$/g, '').trim())
+    .filter((l) => l.length >= 4 && l.length <= 120);
+  return lines.slice(0, 3);
+}
+
+function fmtThink(v) {
+  const lines = [];
+  lines.push('知识脉冲 · 下一步清单');
+  if (v.open && v.open.length) {
+    lines.push('悬而未决（' + v.open.length + ' 条，最久的在前）：');
+    for (const q of v.open.slice(0, 8)) lines.push('  · 「' + q.text + '」——' + q.title + '，挂了 ' + q.daysAgo + ' 天');
+  } else lines.push('悬而未决：没有。');
+  if (v.drafts && v.drafts.length) {
+    lines.push('断头笔记（写了开头就没再动）：');
+    for (const d of v.drafts.slice(0, 6)) lines.push('  · ' + d.title + '（' + d.words + ' 词，' + d.daysAgo + ' 天没动）');
+  }
+  if (v.momentum) {
+    if (v.momentum.rising && v.momentum.rising.length) lines.push('升温的标签：' + v.momentum.rising.map((r) => r.tag + ' ' + r.before + '→' + r.now).join('、'));
+    if (v.momentum.falling && v.momentum.falling.length) lines.push('降温的标签：' + v.momentum.falling.map((r) => r.tag + ' ' + r.before + '→' + r.now).join('、'));
+  }
+  return lines.join('\n');
+}
+
+function createThinkTool() {
+  return {
+    name: 'writing_pulse_think',
+    description: '读本地 Obsidian 库的「下一步」清单（只读、不联网）：悬而未决的问题（正文里带问号或 TODO 的句子）、写了开头就没再动的断头笔记、近 30 天标签的升温/降温。用户问「我还有什么没做完」「下一篇写什么」「最近在关注什么」时用它。',
+    parameters: {
+      type: 'object',
+      properties: {
+        openLimit: { type: 'number', description: '悬而未决最多返回几条，默认 12，最大 40' },
+        draftLimit: { type: 'number', description: '断头笔记最多返回几条，默认 8，最大 20' },
+      },
+      additionalProperties: false,
+    },
+    output: {
+      schema: { type: 'object' },
+      render(args, value) {
+        return [{ type: 'text', text: String(value && value.text ? value.text : fmtThink((value && value.view) || {})) }];
+      },
+    },
+    async execute(args) {
+      const a = args || {};
+      const cur = await currentNotes(false);
+      if (!cur) return { ok: false, error: 'vault-missing', text: '没有找到知识库路径。' };
+      const now = Date.now();
+      const view = {
+        open: openQuestions(cur.notes, now, { limit: Number(a.openLimit) || 12 }),
+        drafts: draftNotes(cur.notes, now, { limit: Number(a.draftLimit) || 8 }),
+        momentum: tagMomentum(cur.notes, now, { windowDays: 30, limit: 6 }),
+      };
+      return { ok: true, view, text: fmtThink(view) };
+    },
+  };
+}
+
 // ---------------------------------------------------------------- config
 
 function configDir() {
@@ -2775,6 +3188,7 @@ function buildPayload(vaultPath, notes, scanMs, rangeId, nowMs, opts) {
   } else {
     views = {
       today: todayView(notes, daily, nowMs),
+      think: thinkView(notes, nowMs),
       lanes: lanes(notes, nowMs, { staleDays: 90 }),
       strata: weekBands(daily, nowMs, 12),
       weeks: weekBands(daily, nowMs, 26),
@@ -3473,6 +3887,89 @@ async function handleRequest(req, res) {
       sendJson(res, 200, { ok: true, memos, cap: MEMO_MAX });
       return;
     }
+    // ---- AI（3.0.0）：自带 key，OpenAI 兼容；key 只在服务端，不出现在任何 payload 里
+    if (path === '/api/ai' && req.method === 'GET') {
+      sendJson(res, 200, { ok: true, ai: aiPublicConfig() });
+      return;
+    }
+    if (path === '/api/ai' && req.method === 'POST') {
+      let parsed = {};
+      try { parsed = JSON.parse((await readBody(req)) || '{}'); } catch (err) {
+        sendJson(res, 400, { error: 'bad json' });
+        return;
+      }
+      sendJson(res, 200, { ok: true, ai: aiSaveConfig(parsed) });
+      return;
+    }
+    if (path === '/api/ai/test' && req.method === 'POST') {
+      const t0 = Date.now();
+      try {
+        const r = await aiChat([
+          { role: 'system', content: '这是一个连通性测试。只回复四个字：连接正常' },
+          { role: 'user', content: 'ping' },
+        ], { maxTokens: 24, temperature: 0, timeoutMs: 25000 });
+        sendJson(res, 200, { ok: true, ms: Date.now() - t0, model: r.model, reply: r.text.slice(0, 60) });
+      } catch (err) {
+        sendJson(res, 200, { ok: false, error: String((err && err.message) || err), code: (err && err.code) || 'ai-error' });
+      }
+      return;
+    }
+    if (path === '/api/ai/review' && req.method === 'POST') {
+      let parsed = {};
+      try { parsed = JSON.parse((await readBody(req)) || '{}'); } catch (err) { parsed = {}; }
+      const cur = await currentNotes(false);
+      if (!cur) { sendJson(res, 200, { ok: false, error: 'vault-missing' }); return; }
+      const period = parsed.period === 'month' ? 'month' : 'week';
+      const tone = ['plain', 'coach', 'sharp'].includes(parsed.tone) ? parsed.tone : 'plain';
+      const ctxText = buildAiContext(cur.notes, cur.daily, Date.now(), { period, withTitles: parsed.withTitles !== false });
+      try {
+        const r = await aiChat([
+          { role: 'system', content: aiReviewSystem(tone) },
+          { role: 'user', content: ctxText },
+        ], { maxTokens: 900, temperature: 0.6 });
+        sendJson(res, 200, { ok: true, text: r.text, model: r.model, usage: r.usage, period, tone, chars: ctxText.length });
+      } catch (err) {
+        sendJson(res, 200, { ok: false, error: String((err && err.message) || err), code: (err && err.code) || 'ai-error' });
+      }
+      return;
+    }
+    if (path === '/api/ai/questions' && req.method === 'POST') {
+      let parsed = {};
+      try { parsed = JSON.parse((await readBody(req)) || '{}'); } catch (err) { parsed = {}; }
+      const cur = await currentNotes(false);
+      if (!cur) { sendJson(res, 200, { ok: false, error: 'vault-missing' }); return; }
+      const ctxText = buildAiContext(cur.notes, cur.daily, Date.now(), { period: 'week', withTitles: parsed.withTitles !== false });
+      try {
+        const r = await aiChat([
+          { role: 'system', content: aiQuestionsSystem() },
+          { role: 'user', content: ctxText },
+        ], { maxTokens: 400, temperature: 0.8 });
+        sendJson(res, 200, { ok: true, questions: parseAiQuestions(r.text), text: r.text, model: r.model });
+      } catch (err) {
+        sendJson(res, 200, { ok: false, error: String((err && err.message) || err), code: (err && err.code) || 'ai-error' });
+      }
+      return;
+    }
+    if (path === '/api/ai/save' && req.method === 'POST') {
+      let parsed = {};
+      try { parsed = JSON.parse((await readBody(req)) || '{}'); } catch (err) { parsed = {}; }
+      const text = String(parsed.text || '').trim();
+      if (!text) { sendJson(res, 400, { error: 'empty text' }); return; }
+      const cur = await currentNotes(false);
+      if (!cur) { sendJson(res, 200, { ok: false, error: 'vault-missing' }); return; }
+      const now = Date.now();
+      const d = new Date(now);
+      const stamp = dayKeyOf(now) + '-' + pad2(d.getHours()) + pad2(d.getMinutes());
+      const title = String(parsed.title || '').trim().slice(0, 40) || ('AI 复盘 ' + dayKeyOf(now));
+      const md = '# ' + title + '\n\n> Pulsewright · AI 复盘 · ' + stampText(now) + (parsed.model ? ' · ' + String(parsed.model).slice(0, 60) : '') + '\n\n' + text + '\n';
+      try {
+        const rel = writeIntoVault(cur.vaultPath, 'AI复盘-' + stamp + '.md', md);
+        sendJson(res, 200, { ok: true, path: rel });
+      } catch (e) {
+        sendJson(res, 500, { ok: false, error: String((e && e.message) || e) });
+      }
+      return;
+    }
     sendJson(res, 404, { error: 'not found' });
   } catch (err) {
     // 原始错误只写服务端日志，不回传给调用方（可能含绝对路径）
@@ -4058,6 +4555,20 @@ export {
   demoBundle,
   demoPayload,
   createNote,
+  dayKeyOf,
+  openQuestions,
+  draftNotes,
+  tagMomentum,
+  thinkView,
+  buildAiContext,
+  aiReviewSystem,
+  aiQuestionsSystem,
+  parseAiQuestions,
+  aiPublicConfig,
+  aiSaveConfig,
+  aiChat,
+  AI_PRESETS,
+  createThinkTool,
   createPulseCommands,
   MATERIALS,
 };
@@ -4094,6 +4605,7 @@ export function apply(ctx) {
   ctx.effect(() => ctx.tools.register(createSearchTool()), 'pulsewright: search tool');
   ctx.effect(() => ctx.tools.register(createHealthTool()), 'pulsewright: health tool');
   ctx.effect(() => ctx.tools.register(createMapTool()), 'pulsewright: map tool');
+  ctx.effect(() => ctx.tools.register(createThinkTool()), 'pulsewright: think tool');
   // 宿主没有 commands 服务时静默跳过，不影响面板与工具；
   // 测试里的假 ctx 没有 inject，也一样跳过。
   if (typeof ctx.inject === 'function') {

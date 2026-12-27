@@ -91,13 +91,16 @@ const ctx = {
   },
 };
 api.apply(ctx);
-const sidebar = registered.find((r) => r.slot === 'sidebar.panellist');
-const main = registered.find((r) => r.slot === 'main');
-ok('注册了 sidebar.panellist', !!sidebar);
-ok('sidebar id 为 pulsewright，order 32',
-  sidebar && sidebar.spec.id === 'pulsewright' && sidebar.spec.order === 32,
-  sidebar && JSON.stringify(sidebar.spec));
-ok('注册了 main', !!main && main.spec.key === 'pulsewright', main && JSON.stringify(main.spec));
+// 2.1+：面板并入 Personal Unity Center，不再单独占侧栏与 main 槽，改为登记进 __UnityCenter.mods
+const uc = global.window.__UnityCenter;
+const ucEntry = uc && Array.isArray(uc.mods) ? uc.mods.find((mm) => mm && mm.id === 'pulsewright') : null;
+ok('已登记进 __UnityCenter.mods', !!ucEntry, JSON.stringify(uc && uc.mods && uc.mods.map((x) => x.id)));
+ok('入口带 title / order / Page',
+  !!(ucEntry && typeof ucEntry.title === 'string' && ucEntry.order === 10 && typeof ucEntry.Page === 'function'),
+  ucEntry && JSON.stringify({ title: ucEntry.title, order: ucEntry.order }));
+ok('不再单独注册 sidebar.panellist 与 main',
+  !registered.some((r) => r.slot === 'sidebar.panellist') && !registered.some((r) => r.slot === 'main'));
+const main = { comp: ucEntry ? ucEntry.Page : null };
 const foot = registered.find((r) => r.slot === 'sidebar.footer.action');
 ok('注册了 sidebar.footer.action', !!foot);
 ok('footer 徽标 id 为 pulsewright-foot',
@@ -180,7 +183,7 @@ ok('渲染出超过 40 个节点', nodes > 40, 'nodes=' + nodes);
 ok('渲染次数 ≥2（loading → ready）', store.renders >= 2, 'renders=' + store.renders);
 ok('出现品牌标题 Pulsewright', text.indexOf('Pulsewright') >= 0);
 const defaultCls = classes(tree, []);
-ok('页签条渲染 11 个页签', defaultCls.filter((c) => /^pw-tab(\s|$)/.test(c)).length === 11,
+ok('页签条渲染 12 个页签', defaultCls.filter((c) => /^pw-tab(\s|$)/.test(c)).length === 12,
   String(defaultCls.filter((c) => /^pw-tab/.test(c)).length));
 ok('默认页显示今日卡片', text.indexOf('今天') >= 0 && (text.indexOf('新增') >= 0 || text.indexOf('编辑') >= 0),
   text.slice(0, 120));
@@ -259,15 +262,11 @@ ok('不出现 undefined / NaN / [object Object]',
   text.slice(0, 200));
 ok('没有落到 error 分支', text.indexOf('出错了') < 0 && text.indexOf('重试') < 0, text.slice(0, 120));
 
-// 图标组件
-store.hooks = 0;
-store.dirty = false;
-let icon = null;
-try { icon = sidebar.comp({ size: 20, active: false }); } catch (err) { icon = err; }
-ok('侧栏图标可渲染', icon && !(icon instanceof Error), icon instanceof Error ? icon.message : '');
+// 图标组件：侧栏入口并入 Unity Center 后，图标组件仍随 footer 徽标注册面存在
+ok('footer 徽标组件可取到', !!(foot && typeof foot.comp === 'function'));
 
 // ---------------------------------------------------------------- 11 页签逐页冒烟
-const TAB_IDS = ['today', 'lanes', 'board', 'strata', 'moon', 'year', 'review', 'map', 'insight', 'memo', 'data'];
+const TAB_IDS = ['today', 'lanes', 'board', 'strata', 'moon', 'year', 'review', 'think', 'map', 'insight', 'memo', 'data'];
 for (const id of TAB_IDS) {
   const run = await renderTab(id);
   const t2 = run.err ? '' : textOf(run.tree);
@@ -440,7 +439,7 @@ ok('页脚有键盘提示 [ ] 换页 · , . 换区间',
   ok('footer 徽标带 pw-foot-badge', fcls.some((c) => /pw-foot-badge/.test(c)), JSON.stringify(fcls));
   if (!ferr && ftree && ftree.props && typeof ftree.props.onClick === 'function') {
     ftree.props.onClick();
-    ok('点徽标调 layout.selectPanel(pulsewright)', picked.indexOf('pulsewright') >= 0, JSON.stringify(picked));
+    ok('点徽标调 layout.selectPanel(unity-center)', picked.indexOf('unity-center') >= 0, JSON.stringify(picked));
   }
 }
 

@@ -197,7 +197,7 @@ window.__ModuleLoader__.load({
     Object.assign(zh, {
       tabToday: '今天', tabLanes: '惦记', tabBoard: '概览', tabStrata: '知识地层',
       tabMoon: '月相日历', tabYear: '年度画像', tabReview: '知识复盘', tabMap: '笔记地图',
-      tabInsight: '洞察', tabMemo: '速记', tabData: '数据',
+      tabInsight: '洞察', tabThink: '下一步', tabMemo: '速记', tabData: '数据',
       grpNow: '现在', grpTime: '时间', grpContent: '内容', grpDo: '做事',
       grpHintNow: '最近怎么样', grpHintTime: '换个尺度看', grpHintContent: '库里有什么', grpHintDo: '记点什么',
       dataHint: '把这次扫描导出成 CSV、JSON 备份或分享卡，文件直接落在浏览器下载目录。',
@@ -252,7 +252,7 @@ window.__ModuleLoader__.load({
     Object.assign(en, {
       tabToday: 'Today', tabLanes: 'Pending', tabBoard: 'Board', tabStrata: 'Strata',
       tabMoon: 'Moon', tabYear: 'Year', tabReview: 'Review', tabMap: 'Map',
-      tabInsight: 'Insight', tabMemo: 'Memos', tabData: 'Data',
+      tabInsight: 'Insight', tabThink: 'Next', tabMemo: 'Memos', tabData: 'Data',
       grpNow: 'Now', grpTime: 'Time', grpContent: 'Content', grpDo: 'Do',
       grpHintNow: 'How it is going', grpHintTime: 'Another scale', grpHintContent: 'What is inside', grpHintDo: 'Write something',
       dataHint: 'Export this scan as CSV, a JSON backup or a share card straight into your download folder.',
@@ -1142,13 +1142,74 @@ window.__ModuleLoader__.load({
 
     // ------------------------------------------------------------------ panel
 // ---------------------------------------------------------------- views
-    const TABS = ['today', 'lanes', 'board', 'strata', 'moon', 'year', 'review', 'map', 'insight', 'memo', 'data'];
+
+    // ---- v3.0.0：下一步清单 + AI 复盘
+    Object.assign(zh, {
+      tabThink: '下一步',
+      thinkHint: '还没做完的事、写了个头的笔记、最近在转向什么。不用 key，也不联网。',
+      thinkOpenT: '悬而未决', thinkOpenHint: '正文里带问号或 TODO 的行；挂得越久越靠前',
+      thinkOpenEmpty: '没有挂着的问题。',
+      thinkQuestion: '问句',
+      thinkDays: '挂了 {n} 天',
+      thinkWords: '{w} 词',
+      thinkDraftsT: '断头笔记', thinkDraftsHint: '写了个头就没再动（≤ 120 词，且放了至少 2 天）',
+      thinkDraftsEmpty: '没有断头的笔记。',
+      thinkMomT: '主题流向', thinkMomHint: '近 {n} 天和前 {n} 天比，标签多了还是少了',
+      thinkRising: '升温', thinkFalling: '降温', thinkMomEmpty: '标签变化还不够多。',
+      thinkAskT: 'AI：问三个下一步', thinkAskHint: '把这周的统计交给你的模型，让它接着你写过的往下问',
+      thinkAskBtn: '生成三个问题', thinkAsking: '正在想…', thinkAskNeedCfg: '先在「数据」页底部把 AI 接口配好。',
+      thinkAskEmpty: '模型没给出问题。',
+      aiT: 'AI 复盘', aiHint: '用你自己的模型复盘这段时间；只在你点按钮时才发请求',
+      aiNotCfg: '还没有配置 AI 接口。到「数据」页底部填一下。',
+      aiPeriodWeek: '近 7 天', aiPeriodMonth: '近 30 天',
+      aiTonePlain: '平实', aiToneCoach: '像教练', aiToneSharp: '更冷更短',
+      aiWithTitles: '带上笔记标题',
+      aiReviewBtn: '让 AI 复盘', aiReviewing: '正在复盘…',
+      aiSaveNote: '存成笔记', aiCopy: '复制', aiNoteSaved: '已存到 {path}', aiFailed: '请求失败',
+      aiSetT: 'AI 接口（自带 key）', aiSetHint: 'OpenAI 兼容的 /chat/completions；key 只落在本机 config.json，不进页面数据，也不进导出',
+      aiPreset: '预设', aiBaseUrl: 'Base URL', aiModel: '模型名', aiKey: 'API Key',
+      aiKeySaved: '已存，尾号 {n}', aiKeyHint: 'Ollama 等本机地址可以留空',
+      aiSave: '保存', aiCfgSaved: '已保存', aiTest: '测试连接', aiTesting: '测试中…', aiTestOk: '连接正常 · {ms} ms',
+      aiClearKey: '清除 key',
+      aiRisk: '没点按钮就不会发出任何请求。点「让 AI 复盘」时，数据里只发统计数字、标签、标题和带问号的句子，不发送正文全文。',
+    });
+
+    Object.assign(en, {
+      tabThink: 'Next',
+      thinkHint: 'Open loops, unfinished drafts and tag momentum. No key, no network.',
+      thinkOpenT: 'Open loops', thinkOpenHint: 'Lines with a question mark or TODO; older first',
+      thinkOpenEmpty: 'Nothing left hanging.',
+      thinkQuestion: 'Question',
+      thinkDays: '{n}d open',
+      thinkWords: '{w} words',
+      thinkDraftsT: 'Dangling drafts', thinkDraftsHint: 'Started and left for 2+ days, 120 words or less',
+      thinkDraftsEmpty: 'No dangling drafts.',
+      thinkMomT: 'Tag momentum', thinkMomHint: 'Last {n} days vs the {n} before',
+      thinkRising: 'Rising', thinkFalling: 'Falling', thinkMomEmpty: 'Not enough tag movement yet.',
+      thinkAskT: 'AI: three next questions', thinkAskHint: 'Hand the week stats to your own model and have it ask three questions that continue your notes',
+      thinkAskBtn: 'Generate three questions', thinkAsking: 'Thinking…', thinkAskNeedCfg: 'Configure the AI endpoint at the bottom of the Data page first.',
+      thinkAskEmpty: 'The model returned no questions.',
+      aiT: 'AI review', aiHint: 'Review this period with your own model; requests are only sent when you press the button',
+      aiNotCfg: 'No AI endpoint yet. Fill it in at the bottom of the Data page.',
+      aiPeriodWeek: 'Last 7d', aiPeriodMonth: 'Last 30d',
+      aiTonePlain: 'Plain', aiToneCoach: 'Coach', aiToneSharp: 'Sharp',
+      aiWithTitles: 'Include note titles',
+      aiReviewBtn: 'Review with AI', aiReviewing: 'Reviewing…',
+      aiSaveNote: 'Save as note', aiCopy: 'Copy', aiNoteSaved: 'Saved to {path}', aiFailed: 'Request failed',
+      aiSetT: 'AI endpoint (bring your own key)', aiSetHint: 'Any OpenAI-compatible /chat/completions; the key lives only in local config.json, never in page data or exports',
+      aiPreset: 'Preset', aiBaseUrl: 'Base URL', aiModel: 'Model', aiKey: 'API Key',
+      aiKeySaved: 'Saved, ends with {n}', aiKeyHint: 'Can be empty for local addresses such as Ollama',
+      aiSave: 'Save', aiCfgSaved: 'Saved', aiTest: 'Test', aiTesting: 'Testing…', aiTestOk: 'Connected · {ms} ms',
+      aiClearKey: 'Clear key',
+      aiRisk: 'Nothing is sent until you press a button. A review sends stats, tags, titles and question-mark lines — never full note bodies.',
+    });
+    const TABS = ['today', 'lanes', 'board', 'strata', 'moon', 'year', 'review', 'think', 'map', 'insight', 'memo', 'data'];
 
     // 十一个视图分四栏：先按「你想干什么」分，再按时间尺度分。
     const MENU_GROUPS = [
       { id: 'now', ids: ['today', 'lanes'] },
       { id: 'time', ids: ['board', 'strata', 'moon', 'year'] },
-      { id: 'content', ids: ['review', 'map', 'insight'] },
+      { id: 'content', ids: ['review', 'think', 'map', 'insight'] },
       { id: 'do', ids: ['memo', 'data'] },
     ];
 
@@ -1830,6 +1891,7 @@ window.__ModuleLoader__.load({
             h(Stat, { label: t('streakBest'), value: fmtInt(ms.streakBest || 0) }),
             h(Stat, { label: t('avgDaily'), value: fmtCompact(ms.avgWordsPerDay || 0) }),
             h(Stat, { label: t('bestDay'), value: ms.bestDay ? shortDay(ms.bestDay.key) : '-' }))),
+        aiReviewCard(P),
         Card(t('reviewPick'), t('reviewPickHint'),
           pick
             ? h('div', {
@@ -2270,6 +2332,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'pw-formula-cap' },
               t('formulaCap').replace('{n}', String(sd.scoreCap || 120)))),
           h('div', { className: 'pw-meta' }, t('formulaSrc'))),
+        aiSettingsCard(P),
         Card(t('setT'), t('setHint'),
           h('div', { className: 'pw-set' },
             numField(t('setScoreCap'), sd.scoreCap, function (v) { P.onSetting('scoreCap', v); }),
@@ -2415,9 +2478,137 @@ window.__ModuleLoader__.load({
       return parts.join('');
     }
 
+
+    // ---------------------------------------------------------------- v3.0.0 views: 下一步 + AI
+    function viewThink(P) {
+      const V = P.d.views || {};
+      const th = V.think || {};
+      const open = th.open || [];
+      const drafts = th.drafts || [];
+      const mom = th.momentum || { rising: [], falling: [], windowDays: 30 };
+      const qs = P.aiQuestions;
+      const cfg = P.aiCfg;
+      return h('div', null,
+        Card(t('thinkOpenT'), t('thinkOpenHint'),
+          open.length
+            ? h('div', null, open.slice(0, 16).map(function (q, i) {
+                return h('div', { key: 'o' + i, className: 'pw-pick', title: q.path || '', onClick: function () { if (q.path) copyPath(q.path, P.done); } },
+                  h('div', { className: 'pw-pick-meta' },
+                    h('span', { className: 'pw-echo-tag' }, q.kind === 'question' ? t('thinkQuestion') : 'TODO'),
+                    h('span', null, t('thinkDays', { n: fmtInt(q.daysAgo || 0) })),
+                    h('span', { className: 'pw-pick-path' }, String(q.title || ''))),
+                  h('div', { className: 'pw-pick-t' }, String(q.text || '')));
+              }))
+            : Empty(t('thinkOpenEmpty'))),
+        Card(t('thinkDraftsT'), t('thinkDraftsHint'),
+          drafts.length
+            ? h('div', null, drafts.map(function (d, i) {
+                return h('div', { key: 'd' + i, className: 'pw-pick', title: d.path || '', onClick: function () { if (d.path) copyPath(d.path, P.done); } },
+                  h('div', { className: 'pw-pick-meta' },
+                    h('span', null, t('thinkWords', { w: fmtInt(d.words || 0) })),
+                    h('span', null, t('thinkDays', { n: fmtInt(d.daysAgo || 0) })),
+                    h('span', { className: 'pw-pick-path' }, String(d.folder || ''))),
+                  h('div', { className: 'pw-pick-t' }, String(d.title || '')));
+              }))
+            : Empty(t('thinkDraftsEmpty'))),
+        Card(t('thinkMomT'), t('thinkMomHint', { n: fmtInt(mom.windowDays || 30) }),
+          (mom.rising || []).length || (mom.falling || []).length
+            ? h('div', null,
+                (mom.rising || []).length ? h('div', { className: 'pw-tag-row' },
+                  h('span', { className: 'pw-meta' }, t('thinkRising') + ' '),
+                  mom.rising.map(function (r, i) {
+                    return h('span', { key: 'r' + i, className: 'pw-chip is-on' }, '#' + r.tag + ' ' + r.before + '→' + r.now);
+                  })) : null,
+                (mom.falling || []).length ? h('div', { className: 'pw-tag-row' },
+                  h('span', { className: 'pw-meta' }, t('thinkFalling') + ' '),
+                  mom.falling.map(function (r, i) {
+                    return h('span', { key: 'f' + i, className: 'pw-chip' }, '#' + r.tag + ' ' + r.before + '→' + r.now);
+                  })) : null)
+            : Empty(t('thinkMomEmpty'))),
+        Card(t('thinkAskT'), t('thinkAskHint'),
+          !cfg || !cfg.ready
+            ? h('div', { className: 'pw-meta' }, t('thinkAskNeedCfg'))
+            : h('div', null,
+                h('div', { className: 'pw-row-btns' },
+                  h('button', { className: 'pw-btn pw-btn-tiny', disabled: P.aiBusy === 'ask', onClick: P.onAiAsk }, P.aiBusy === 'ask' ? t('thinkAsking') : t('thinkAskBtn'))),
+                qs && qs.ok && (qs.questions || []).length
+                  ? h('ol', { className: 'pw-ai-qs' }, qs.questions.map(function (q, i) {
+                      return h('li', { key: 'q' + i }, String(q));
+                    }))
+                  : (qs && qs.ok ? h('div', { className: 'pw-meta' }, t('thinkAskEmpty')) : null),
+                qs && qs.error ? h('div', { className: 'pw-meta' }, String(qs.error)) : null)));
+    }
+
+    function aiReviewCard(P) {
+      const cfg = P.aiCfg;
+      if (!cfg) return null;
+      const rv = P.aiReview;
+      const busy = P.aiBusy === 'review';
+      return Card(t('aiT'), t('aiHint'),
+        !cfg.ready
+          ? h('div', { className: 'pw-meta' }, t('aiNotCfg'))
+          : h('div', null,
+              h('div', { className: 'pw-row-btns' },
+                h('button', { className: 'pw-btn pw-btn-tiny' + (P.aiPeriod === 'week' ? ' is-on' : ''), onClick: function () { P.onAiPeriod('week'); } }, t('aiPeriodWeek')),
+                h('button', { className: 'pw-btn pw-btn-tiny' + (P.aiPeriod === 'month' ? ' is-on' : ''), onClick: function () { P.onAiPeriod('month'); } }, t('aiPeriodMonth')),
+                h('button', { className: 'pw-btn pw-btn-tiny' + (P.aiTone === 'plain' ? ' is-on' : ''), onClick: function () { P.onAiTone('plain'); } }, t('aiTonePlain')),
+                h('button', { className: 'pw-btn pw-btn-tiny' + (P.aiTone === 'coach' ? ' is-on' : ''), onClick: function () { P.onAiTone('coach'); } }, t('aiToneCoach')),
+                h('button', { className: 'pw-btn pw-btn-tiny' + (P.aiTone === 'sharp' ? ' is-on' : ''), onClick: function () { P.onAiTone('sharp'); } }, t('aiToneSharp'))),
+              h('div', { className: 'pw-row-btns' },
+                h('label', { className: 'pw-set-f pw-set-bool' },
+                  h('input', { type: 'checkbox', checked: P.aiWithTitles !== false, onChange: function (e) { P.onAiWithTitles(!!e.target.checked); } }),
+                  h('span', null, t('aiWithTitles'))),
+                h('button', { className: 'pw-btn pw-btn-tiny is-on', disabled: busy, onClick: P.onAiReview }, busy ? t('aiReviewing') : t('aiReviewBtn'))),
+              rv && rv.ok
+                ? h('div', { className: 'pw-ai-out' },
+                    h('div', { className: 'pw-meta' }, String(rv.model || '') + ' · ' + String(String(rv.text || '').length) + ' chars'),
+                    h('pre', { className: 'pw-ai-text' }, String(rv.text || '')),
+                    h('div', { className: 'pw-row-btns' },
+                      h('button', { className: 'pw-btn pw-btn-tiny', onClick: function () { copyPath(String(rv.text || ''), P.done); } }, t('aiCopy')),
+                      h('button', { className: 'pw-btn pw-btn-tiny', disabled: P.aiBusy === 'save', onClick: P.onAiSaveNote }, t('aiSaveNote'))))
+                : (rv && rv.error ? h('div', { className: 'pw-meta' }, String(rv.error)) : null)));
+    }
+
+    function aiSettingsCard(P) {
+      const cfg = P.aiCfg;
+      const draft = P.aiDraft || { baseUrl: '', model: '', apiKey: '', preset: '' };
+      const busy = !!P.aiBusy;
+      function fld(label, value, placeholder, onChange, type) {
+        return h('label', { className: 'pw-set-f' },
+          h('span', null, label),
+          h('input', {
+            className: 'pw-input',
+            type: type || 'text',
+            value: value || '',
+            placeholder: placeholder || '',
+            onChange: function (e) { onChange(e.target.value); },
+          }));
+      }
+      return Card(t('aiSetT'), t('aiSetHint'),
+        h('div', { className: 'pw-set' },
+          h('label', { className: 'pw-set-f' },
+            h('span', null, t('aiPreset')),
+            h('select', {
+              className: 'pw-input',
+              value: draft.preset || '',
+              onChange: function (e) { P.onAiPreset(e.target.value); },
+            },
+              h('option', { value: '' }, '—'),
+              ((cfg && cfg.presets) || []).map(function (pr) { return h('option', { key: pr.id, value: pr.id }, pr.name); }))),
+          fld(t('aiBaseUrl'), draft.baseUrl, 'https://api.deepseek.com/v1', function (v) { P.onAiDraft('baseUrl', v); }),
+          fld(t('aiModel'), draft.model, 'deepseek-chat', function (v) { P.onAiDraft('model', v); }),
+          fld(t('aiKey'), draft.apiKey, cfg && cfg.hasKey ? t('aiKeySaved', { n: cfg.keyTail || '' }) : t('aiKeyHint'), function (v) { P.onAiDraft('apiKey', v); }, 'password')),
+        h('div', { className: 'pw-row-btns' },
+          h('button', { className: 'pw-btn pw-btn-tiny', disabled: busy, onClick: P.onAiSaveCfg }, t('aiSave')),
+          h('button', { className: 'pw-btn pw-btn-tiny', disabled: busy || !(cfg && cfg.ready), onClick: P.onAiTest }, P.aiBusy === 'test' ? t('aiTesting') : t('aiTest')),
+          h('button', { className: 'pw-btn pw-btn-tiny', disabled: busy || !(cfg && cfg.hasKey), onClick: P.onAiClearKey }, t('aiClearKey'))),
+        P.aiFlash ? h('div', { className: 'pw-meta' }, String(P.aiFlash)) : null,
+        h('div', { className: 'pw-meta' }, t('aiRisk')));
+    }
+
     const VIEWS = {
       today: viewToday, lanes: viewLanes, board: viewBoard, strata: viewStrata, moon: viewMoon,
-      year: viewYear, review: viewReview, map: viewMap, insight: viewInsight, memo: viewMemo, data: viewData,
+      year: viewYear, review: viewReview, think: viewThink, map: viewMap, insight: viewInsight, memo: viewMemo, data: viewData,
     };
 
     // ---------------------------------------------------------------- page
@@ -2456,6 +2647,16 @@ window.__ModuleLoader__.load({
       const moonTried = React.useRef(false);
       const weekTried = React.useRef(false);
       const weekFellBack = React.useRef(false);
+      const [aiCfg, setAiCfg] = React.useState(null);
+      const [aiDraft, setAiDraft] = React.useState(null);
+      const [aiFlash, setAiFlash] = React.useState('');
+      const [aiBusy, setAiBusy] = React.useState('');
+      const [aiReview, setAiReview] = React.useState(null);
+      const [aiQuestions, setAiQuestions] = React.useState(null);
+      const [aiPeriod, setAiPeriod] = React.useState('week');
+      const [aiTone, setAiTone] = React.useState('plain');
+      const [aiWithTitles, setAiWithTitles] = React.useState(true);
+      const aiTried = React.useRef(false);
 
       const alive = React.useRef(true);
       // 库变动轮询：stamp 变了就软刷新，用户不用自己点刷新
@@ -2624,6 +2825,132 @@ window.__ModuleLoader__.load({
         if (tab !== 'moon' || moonTried.current) return;
         loadMoon(0);
       }, [tab]);
+
+      function loadAi() {
+        fetch(API + '/ai', { headers: { accept: 'application/json' } })
+          .then(function (r) { return r.json(); })
+          .then(function (j) {
+            if (!alive.current) return;
+            if (!(j && j.ok && j.ai)) return;
+            setAiCfg(j.ai);
+            setAiDraft(function (cur) { return cur || { baseUrl: j.ai.baseUrl || '', model: j.ai.model || '', apiKey: '', preset: '' }; });
+          })
+          .catch(function () { /* 取不到就当作没配 */ });
+      }
+
+      React.useEffect(function () {
+        if (aiTried.current) return;
+        aiTried.current = true;
+        loadAi();
+      }, []);
+
+      function aiSaveConfig() {
+        const draft = aiDraft || { baseUrl: '', model: '', apiKey: '' };
+        setAiBusy('save');
+        setAiFlash('');
+        fetch(API + '/ai', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ baseUrl: draft.baseUrl || '', model: draft.model || '', apiKey: draft.apiKey || undefined }),
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (j) {
+            if (!alive.current) return;
+            setAiBusy('');
+            if (j && j.ok && j.ai) {
+              setAiCfg(j.ai);
+              setAiDraft({ baseUrl: j.ai.baseUrl || '', model: j.ai.model || '', apiKey: '', preset: '' });
+              setAiFlash(t('aiCfgSaved'));
+              setTimeout(function () { if (alive.current) setAiFlash(''); }, 2200);
+            } else setAiFlash(t('aiFailed'));
+          })
+          .catch(function () { if (alive.current) { setAiBusy(''); setAiFlash(t('aiFailed')); } });
+      }
+
+      function aiClearKey() {
+        setAiBusy('save');
+        fetch(API + '/ai', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ clearKey: true }),
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (j) {
+            if (!alive.current) return;
+            setAiBusy('');
+            if (j && j.ok && j.ai) setAiCfg(j.ai);
+          })
+          .catch(function () { if (alive.current) setAiBusy(''); });
+      }
+
+      function aiTest() {
+        setAiBusy('test');
+        setAiFlash('');
+        fetch(API + '/ai/test', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
+          .then(function (r) { return r.json(); })
+          .then(function (j) {
+            if (!alive.current) return;
+            setAiBusy('');
+            if (j && j.ok) setAiFlash(t('aiTestOk', { ms: String(j.ms || 0) }) + (j.model ? ' · ' + j.model : ''));
+            else setAiFlash((j && j.error) || t('aiFailed'));
+          })
+          .catch(function () { if (alive.current) { setAiBusy(''); setAiFlash(t('aiFailed')); } });
+      }
+
+      function aiReviewRun() {
+        setAiBusy('review');
+        setAiReview(null);
+        fetch(API + '/ai/review', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ period: aiPeriod, tone: aiTone, withTitles: aiWithTitles }),
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (j) {
+            if (!alive.current) return;
+            setAiBusy('');
+            setAiReview(j || { ok: false, error: t('aiFailed') });
+          })
+          .catch(function (e) { if (alive.current) { setAiBusy(''); setAiReview({ ok: false, error: String((e && e.message) || e) }); } });
+      }
+
+      function aiSaveNote() {
+        const rv = aiReview;
+        if (!rv || !rv.ok || !rv.text) return;
+        setAiBusy('save');
+        fetch(API + '/ai/save', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ text: rv.text, model: rv.model || '', title: '' }),
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (j) {
+            if (!alive.current) return;
+            setAiBusy('');
+            if (j && j.ok) {
+              setFlash(t('aiNoteSaved', { path: String(j.path || '') }));
+              setTimeout(function () { if (alive.current) setFlash(''); }, 2600);
+            } else setFlash((j && j.error) || t('aiFailed'));
+          })
+          .catch(function () { if (alive.current) setAiBusy(''); });
+      }
+
+      function aiAsk() {
+        setAiBusy('ask');
+        setAiQuestions(null);
+        fetch(API + '/ai/questions', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ withTitles: aiWithTitles }),
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (j) {
+            if (!alive.current) return;
+            setAiBusy('');
+            setAiQuestions(j || { ok: false, error: t('aiFailed') });
+          })
+          .catch(function (e) { if (alive.current) { setAiBusy(''); setAiQuestions({ ok: false, error: String((e && e.message) || e) }); } });
+      }
 
       function saveLanes() {
         setBusy(true);
@@ -3343,6 +3670,40 @@ window.__ModuleLoader__.load({
       P.onSetting = function (key, value) { patchSetting(key, value, false); };
       P.onWeight = function (key, value) { patchSetting(key, value, true); };
       P.onSettingsSave = saveSettingsDraft;
+      P.aiCfg = aiCfg;
+      P.aiDraft = aiDraft;
+      P.aiFlash = aiFlash;
+      P.aiBusy = aiBusy;
+      P.aiReview = aiReview;
+      P.aiQuestions = aiQuestions;
+      P.aiPeriod = aiPeriod;
+      P.aiTone = aiTone;
+      P.aiWithTitles = aiWithTitles;
+      P.onAiDraft = function (k, v) {
+        setAiDraft(function (cur) {
+          const base = cur || { baseUrl: '', model: '', apiKey: '', preset: '' };
+          const next = { baseUrl: base.baseUrl, model: base.model, apiKey: base.apiKey || '', preset: base.preset || '' };
+          next[k] = v;
+          return next;
+        });
+      };
+      P.onAiPreset = function (id) {
+        const pr = ((aiCfg && aiCfg.presets) || []).find(function (x) { return x.id === id; });
+        if (!pr) {
+          setAiDraft(function (cur) { const base = cur || { baseUrl: '', model: '', apiKey: '' }; return { baseUrl: base.baseUrl, model: base.model, apiKey: base.apiKey || '', preset: id }; });
+          return;
+        }
+        setAiDraft(function (cur) { const base = cur || { baseUrl: '', model: '', apiKey: '' }; return { baseUrl: pr.baseUrl, model: pr.model, apiKey: base.apiKey || '', preset: id }; });
+      };
+      P.onAiSaveCfg = aiSaveConfig;
+      P.onAiClearKey = aiClearKey;
+      P.onAiTest = aiTest;
+      P.onAiReview = aiReviewRun;
+      P.onAiSaveNote = aiSaveNote;
+      P.onAiAsk = aiAsk;
+      P.onAiPeriod = function (v) { setAiPeriod(v); };
+      P.onAiTone = function (v) { setAiTone(v); };
+      P.onAiWithTitles = function (v) { setAiWithTitles(!!v); };
 
       const render = VIEWS[tab] || viewToday;
       const dayBox = dayKey
@@ -3858,7 +4219,12 @@ window.__ModuleLoader__.load({
       // 侧栏底部徽标：在 .pw-root 之外，拿不到 --pw-* 变量，只能吃宿主主题变量并给足回退值
       // 徽标样式全在 FOOT_CSS 里（挂 document.head）。面板 <style> 的规则是全局生效的，
       // 在这里再写一份 .pw-foot-dot 会盖掉 FOOT_CSS，所以一条都不能留。
-    ].join('');
+      '.pw-ai-text{white-space:pre-wrap;word-break:break-word;margin:8px 0 0;font:inherit;line-height:1.65;}',
+      '.pw-ai-qs{margin:10px 0 0;padding-left:20px;line-height:1.8;}',
+      '.pw-tag-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;}',
+      '.pw-btn.is-on{border-color:var(--pw-acc);color:var(--pw-acc);background:var(--pw-acc-soft);}',
+    ]
+    .join('');
 
     return {
       inject: ['slots', 'locale'],
@@ -3879,21 +4245,13 @@ window.__ModuleLoader__.load({
           return h(Page, props || null);
         }
 
-        ctx.slots.inject('sidebar.panellist', function () {
-          return ctx.slots.register(
-            {
-              name: 'sidebar.panellist',
-              id: 'pulsewright',
-              order: 32,
-              label: function () { return t('title'); },
-            },
-            Icon
-          );
-        });
+        // 已并入 Personal Unity Center（@local/unity-center）：只登记进模块注册表，
+        // 不再单独占用侧栏与主视图。加载顺序无关——谁先到谁建对象。
+        var U = window.__UnityCenter || (window.__UnityCenter = { mods: [], subs: [] });
+        U.mods = (U.mods || []).filter(function (x) { return x.id !== 'pulsewright'; });
+        U.mods.push({ id: 'pulsewright', title: t('title'), order: 10, Page: Panel });
+        if (typeof U.notify === 'function') U.notify();
 
-        ctx.slots.inject('main', function () {
-          return ctx.slots.register({ name: 'main', key: 'pulsewright' }, Panel);
-        });
 
         // 可选依赖：没有 layout 服务时徽标只做展示，点了不跳转。
         try {
@@ -3902,7 +4260,7 @@ window.__ModuleLoader__.load({
               FOOT_OPEN = function () {
                 try {
                   if (scope && scope.layout && typeof scope.layout.selectPanel === 'function') {
-                    scope.layout.selectPanel('pulsewright');
+                    scope.layout.selectPanel('unity-center');
                   }
                 } catch (err) { /* 面板未注册时静默 */ }
               };

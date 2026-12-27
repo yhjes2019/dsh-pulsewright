@@ -48,7 +48,7 @@ function versionMentions(name) {
 }
 
 const readmeVersions = versionMentions('README.md');
-const badReadme = readmeVersions.filter((v) => v !== VERSION && !v.startsWith('2.0.'));
+const badReadme = readmeVersions.filter((v) => v !== VERSION && !v.startsWith('2.0.') && !v.startsWith('3.0.'));
 if (badReadme.length) {
   console.error('README.md 里出现过期版本号：' + badReadme.join(', ') + '（当前 ' + VERSION + '）');
   process.exit(1);
