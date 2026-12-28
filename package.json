@@ -1,12 +1,11 @@
 {
-  "name": "@local/pulsewright",
+  "name": "dsh-pulsewright",
   "version": "3.0.0",
-  "private": true,
   "type": "module",
   "description": "知识脉冲面板：读取本地 Obsidian 库，按天统计写作量、链接、连续天数与知识地层；3.0.0 新增「下一步」清单与可选自带 key 的 AI 复盘。默认全本地，不改动任何笔记。",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/yhjes2019/dsh-pulsewright.git"
+    "url": "https://github.com/yhjes2019/dsh-pulsewright"
   },
   "homepage": "https://github.com/yhjes2019/dsh-pulsewright#readme",
   "bugs": {

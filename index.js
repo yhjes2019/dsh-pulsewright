@@ -1,4 +1,4 @@
-// @local/pulsewright — Host side
+// dsh-pulsewright — Host side
 // Reads a local Obsidian vault, computes per-day writing pulse, serves it over HTTP
 // and exposes two agent tools. Read-only: no note is ever written.
 import { promises as fsp, readFileSync, writeFileSync, mkdirSync, existsSync, renameSync, statSync, watch } from 'node:fs';

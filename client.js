@@ -1,5 +1,5 @@
 window.__ModuleLoader__.load({
-  id: '@local/pulsewright',
+  id: 'dsh-pulsewright',
   factory: function (require) {
     const React = require('react');
     const h = React.createElement;

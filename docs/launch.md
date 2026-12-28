@@ -31,7 +31,7 @@ cd ~/.dsh/profiles/desktop
 npm i "github:yhjes2019/dsh-pulsewright"
 ```
 
-或下 Release 里的 `pulsewright-dsh-3.0.0.zip`，用 `install_bundle` 装进 profile。启用 `@local/pulsewright`，选到含 `.obsidian` 的库目录。
+或下 Release 里的 `pulsewright-dsh-3.0.0.zip`，用 `install_bundle` 装进 profile。启用 `dsh-pulsewright`，选到含 `.obsidian` 的库目录。
 
 三端同版本：Obsidian（`yhjes2019/pulsewright`）、Zotero（`yhjes2019/pulsewright-zotero`）、DeepSeek Harness（`yhjes2019/dsh-pulsewright`）；总入口 `yhjes2019/pulsewright-suite`。
 
@@ -126,7 +126,7 @@ cd ~/.dsh/profiles/desktop
 npm i "github:yhjes2019/dsh-pulsewright"
 ```
 
-然后在 Harness 里启用 `@local/pulsewright`，面板出现在侧栏。第一次打开会让你选库路径——选到含 `.obsidian` 的那个目录就行。
+然后在 Harness 里启用 `dsh-pulsewright`，面板出现在侧栏。第一次打开会让你选库路径——选到含 `.obsidian` 的那个目录就行。
 
 没装 Harness？[Obsidian 版在这里](https://github.com/yhjes2019/pulsewright)，同一套逻辑，同一份数据。
 

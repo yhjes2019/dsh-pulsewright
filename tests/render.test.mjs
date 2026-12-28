@@ -54,7 +54,7 @@ global.window = {
 const React = makeReact();
 await import('../client.js');
 ok('client.js 调用 __ModuleLoader__.load', !!module_);
-ok('模块 id 为 @local/pulsewright', module_ && module_.id === '@local/pulsewright', module_ && module_.id);
+ok('模块 id 为 dsh-pulsewright', module_ && module_.id === 'dsh-pulsewright', module_ && module_.id);
 
 const api = module_.factory((name) => {
   if (name === 'react') return React;

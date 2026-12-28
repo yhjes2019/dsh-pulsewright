@@ -29,20 +29,28 @@
 
 ## 安装
 
-### 方式一：本机链接（开发态）
+### 方式一：npm（推荐）
+
+```bash
+dsh plugin --profile desktop add dsh-pulsewright
+```
+
+profile 名换成你自己的（`desktop` / `web` 等）。装完重启会话，在设置里启用 `Pulsewright`。
+
+### 方式二：本机链接（开发态）
 
 ```bash
 node -e "console.log('用 plugin_manager 装：install_bundle 传本目录绝对路径')"
 ```
 
-在 Harness 里用 `plugin_manager` 的 `install_bundle`，`target` 传本目录绝对路径（例如 `D:/Deepseek Harness/projects/dsh-pulsewright`）。它会在 profile 的 `package.json` 里写一行 `"@local/pulsewright": "link:<本目录>"`，重启会话后在设置里启用 `Pulsewright`（bundle id `pulsewright`）。
+在 Harness 里用 `plugin_manager` 的 `install_bundle`，`target` 传本目录绝对路径（例如 `D:/Deepseek Harness/projects/dsh-pulsewright`）。它会在 profile 的 `package.json` 里写一行 `"dsh-pulsewright": "link:<本目录>"`，重启会话后在设置里启用 `Pulsewright`（bundle id `pulsewright`）。
 
-### 方式二：手动改 profile
+### 方式三：手动改 profile
 
 在 `<DSH_PROFILE_DIR>/package.json` 的 `dependencies` 加：
 
 ```json
-"@local/pulsewright": "link:D:/Deepseek Harness/projects/dsh-pulsewright"
+"dsh-pulsewright": "link:D:/Deepseek Harness/projects/dsh-pulsewright"
 ```
 
 再 `npm install`（或让 Harness 自己装），然后启用 `Pulsewright`。
