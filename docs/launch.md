@@ -1,4 +1,88 @@
-# 发布文案
+# 发布文案（3.0.0）
+
+## 一句话
+
+> 「下一步写什么、这周该复盘什么」它替你列出来；接不接 AI，你说了算。
+
+## 主推文（即刻 / V2EX / 少数派）
+
+2.0.0 的 Pulsewright 只回答一个问题：你写了多少。3.0.0 多问一句：**下一步呢？**
+
+**新页签「下一步」**，三条清单：
+
+- **悬而未决**：笔记里以问号结尾的行、带 TODO / 待查 / 待补 的行。点一条直接打开原文。
+- **开了头的草稿**：1–120 词、至少两天没动过的那批。
+- **主题流向**：近 30 天对比前 30 天，哪些标签在升温、哪些在降温。
+
+顺带多了一个 agent 工具 `writing_pulse_think`：Harness 里的 agent 能直接读这三条清单。
+
+**AI 复盘（可选，自带 key，默认关闭）**
+
+复盘页底部多了一张卡：选周期（这一周 / 近 30 天）、选语气（平实 / 教练 / 尖锐）、要不要带上笔记路径，点一下生成一段复盘。能复制，也能写回库（`Pulsewright/AI复盘-日期.md`）。「下一步」页里还有「问 AI：这周该问自己什么」，给 3 个问题。
+
+任何 OpenAI 兼容的 `/chat/completions` 都能接：DeepSeek、OpenAI、本机 Ollama。Key 只存在本机配置里，接口回给前端只给「有没有 key + 末四位」。发出去的是统计摘要，不发正文。
+
+**没变的**：不配接口就一下都不联网；只读（除非你点写入库）；零第三方依赖，只用 `node:fs`。
+
+**装**
+
+```bash
+cd ~/.dsh/profiles/desktop
+npm i "github:yhjes2019/dsh-pulsewright"
+```
+
+或下 Release 里的 `pulsewright-dsh-3.0.0.zip`，用 `install_bundle` 装进 profile。启用 `@local/pulsewright`，选到含 `.obsidian` 的库目录。
+
+三端同版本：Obsidian（`yhjes2019/pulsewright`）、Zotero（`yhjes2019/pulsewright-zotero`）、DeepSeek Harness（`yhjes2019/dsh-pulsewright`）；总入口 `yhjes2019/pulsewright-suite`。
+
+---
+
+## 短版（小红书 / 微博，300 字内）
+
+写了两年 Obsidian，2.0 解决「今天写了多少」，3.0 开始回答：**下一步写什么？**
+
+做了个新页签「下一步」，三条清单 👇
+
+📌 悬而未决：笔记里以问号结尾的行、带 TODO / 待查 的行，点一条直接跳过去
+📝 开了头的草稿：1–120 词、两天没动过的（我库里 12 篇）
+🌡 主题流向：近 30 天对比前 30 天，哪些标签在升温
+
+再加一张「AI 复盘」：选周期、选语气，点一下把这一周复盘写出来。自带 key（DeepSeek / OpenAI / 本机 Ollama 都行），不配接口就不联网、不发正文。
+
+现在 12 个页签，全本地、免费 MIT。
+DeepSeek Harness 插件版 → github.com/yhjes2019/dsh-pulsewright
+
+#Obsidian #写作 #知识管理 #DeepSeek
+
+---
+
+## 技术版（GitHub Release / HN）
+
+**Pulsewright 3.0.0 — a read-only writing-pulse panel for DeepSeek Harness, now with a "next" view and optional BYOK AI review**
+
+Reads an Obsidian vault; 12 tabs of writing statistics. Host side stays `node:fs` + `ctx.webServer` + `ctx.tools` only — zero third-party dependencies.
+
+What's new in 3.0.0:
+
+- **`think` view** — open questions (lines ending in `?` / `？`, or matching TODO / 待查 / 待补 …), drafts (1–120 words, untouched ≥ 2 days), tag momentum (last 30 days vs the 30 before).
+- **BYOK AI review** — `POST /api/ai/review` builds a stats-only context (no note bodies), calls any OpenAI-compatible `/chat/completions`, and returns a 180–320 char review; three tones (`plain` / `coach` / `sharp`), week or month window, optional note paths. `POST /api/ai/questions` returns three "what should I ask myself" questions. `POST /api/ai/save` writes the review back into `Pulsewright/`.
+- **AI config stays local** — stored in `config.json` under `ai`; `GET /api/ai` exposes only `hasKey`, `keyTail` (last 4 chars), `baseUrl`, `model`, `ready`. No key → no outbound request; localhost endpoints (Ollama) work without a key.
+- **New agent tool** `writing_pulse_think`; **6 agent tools** and **6 slash commands** in total.
+- **5 new HTTP routes**: `GET|POST /api/ai`, `POST /api/ai/test`, `/api/ai/review`, `/api/ai/questions`, `/api/ai/save`.
+
+Tests: 197 core + 53 render + 135 routes + 40 tools + 28 think, all green. No build step, no bundler.
+
+```
+git clone https://github.com/yhjes2019/dsh-pulsewright
+```
+
+MIT © 2026 Luo
+
+---
+
+---
+
+# 发布文案（2.0.0 存档）
 
 ## 一句话
 
